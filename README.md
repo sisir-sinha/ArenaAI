@@ -29,6 +29,19 @@ speaks both Arena endpoint dialects (`/v1/messages` for Claude / Gemini / Qwen,
   locally, so it works offline and behind a strict CSP
 - Responsive down to small phones, `prefers-reduced-motion` and print styles
 
+## Two ways to run it
+
+| | how | what you get |
+| --- | --- | --- |
+| **`demo.html`** | open the file — no server, no key, no network | the real UI with canned, token-by-token demo answers |
+| **`npm start`** | full app on `http://localhost:8000` | live streaming from the Arena API with every model on your key |
+
+`demo.html` is a single self-contained file (CSS, JS and the Markdown/highlight
+libraries are all inlined), built from the real source by
+`npm run build:demo`. It's the fastest way to eyeball the interface — including
+in sandboxed viewers with no network access. It also ships a "Demo · canned
+data" badge so nobody mistakes it for a live model.
+
 ## Quick start
 
 ```bash
@@ -58,11 +71,14 @@ curl https://api.arena.ai/v1/models -H "Authorization: Bearer $ARENA_API_KEY"
 ## Layout
 
 ```
-server.js              HTTP server, SSE proxy, model discovery, dialiect routing
+demo.html              single-file offline demo (generated, open directly)
+scripts/build-demo.mjs inlines CSS/JS/vendor into demo.html
+server.js              HTTP server, SSE proxy, model discovery, dialect routing
 public/index.html      app shell + inline SVG icon sprite
 public/css/styles.css  design system (dark/light, tokens, components)
 public/js/markdown.js  marked → DOMPurify → code-card/highlight decoration
 public/js/app.js       streaming client, conversations, settings, shortcuts
+public/js/demo.js      offline demo engine (canned streams, same DOM contract)
 public/vendor/         marked, DOMPurify, highlight.js (bundled locally)
 ```
 
