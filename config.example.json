@@ -1,5 +1,5 @@
 {
-  "apiKey": "sk-arena-5e6e51c1ae92fac35c9c2c80257f3ab3b95944f5bc7b07b3",
+  "apiKey": "YOUR_ARENA_API_KEY",
   "baseUrl": "https://api.arena.ai",
   "model": "claude-sonnet-5-5",
   "port": 8000,
