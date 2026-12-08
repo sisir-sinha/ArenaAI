@@ -82,6 +82,26 @@ public/js/demo.js      offline demo engine (canned streams, same DOM contract)
 public/vendor/         marked, DOMPurify, highlight.js (bundled locally)
 ```
 
+## Deployment & CI
+
+| workflow | trigger | what it does |
+| --- | --- | --- |
+| `deploy-pages.yml` | push to `main`, manual | builds `demo.html`, runs `check:demo`, publishes to **GitHub Pages** |
+| `api-smoke.yml` | manual, Mondays 06:00 UTC | probes `/v1/models` and streams a token through `/v1/messages` using repo secrets |
+
+Live demo: **https://sisir-sinha.github.io/ArenaAI/**
+
+The published page is the static demo — canned responses, no API calls, so no
+key can leak through GitHub Pages. The key lives only in
+**Settings → Secrets and variables → Actions → `ARENA_API_KEY`**, where the
+smoke test reads it and the logs mask it.
+
+To point the smoke test at another model, run *Arena API smoke test* from the
+Actions tab and pass a `model` input.
+
+`npm run check:demo` guards the single-file contract (no external assets, all
+DOM hooks present, inline scripts parse) and runs in CI before every deploy.
+
 ## API
 
 | route | purpose |

@@ -1,0 +1,96 @@
+name: Arena API smoke test
+
+# Verifies the key stored in repository secrets still works against Arena.
+# Runs on demand and weekly. The key only ever exists in Actions secrets and
+# is masked in logs — it is never written to the repo or to build output.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model id to test
+        required: false
+        default: claude-sonnet-5-5
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe /v1/messages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the secret is configured
+        env:
+          ARENA_API_KEY: ${{ secrets.ARENA_API_KEY }}
+        run: |
+          if [ -z "$ARENA_API_KEY" ]; then
+            echo "::error::ARENA_API_KEY is not set. Add it under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          echo "Secret present (length ${#ARENA_API_KEY}, value masked)."
+
+      - name: List available models
+        env:
+          ARENA_API_KEY: ${{ secrets.ARENA_API_KEY }}
+        run: |
+          code=$(curl -sS -o /tmp/models.json -w '%{http_code}' \
+            https://api.arena.ai/v1/models \
+            -H "Authorization: Bearer $ARENA_API_KEY")
+          echo "HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Model list failed with HTTP $code (bad or revoked key?)"
+            exit 1
+          fi
+          node -e '
+            const d = require("/tmp/models.json");
+            const ids = (d.data || []).map((m) => m.id);
+            console.log(`${ids.length} models available`);
+            console.log(ids.slice(0, 8).join(", ") + (ids.length > 8 ? ", …" : ""));
+          '
+
+      - name: Stream a one-line completion
+        env:
+          ARENA_API_KEY: ${{ secrets.ARENA_API_KEY }}
+          MODEL: ${{ github.event.inputs.model || 'claude-sonnet-5-5' }}
+        run: |
+          body=$(node -e '
+            console.log(JSON.stringify({
+              model: process.env.MODEL,
+              max_tokens: 32,
+              stream: true,
+              messages: [{ role: "user", content: "Reply with exactly: pong" }],
+            }));
+          ')
+          code=$(curl -sS -N -o /tmp/stream.txt -w '%{http_code}' \
+            https://api.arena.ai/v1/messages \
+            -H "content-type: application/json" \
+            -H "x-api-key: $ARENA_API_KEY" \
+            -H "anthropic-version: 2023-06-01" \
+            --max-time 90 \
+            -d "$body")
+          echo "HTTP $code"
+          deltas=$(grep -c 'content_block_delta' /tmp/stream.txt || true)
+          reply=$(grep -o '"text":"[^"]*"' /tmp/stream.txt | sed 's/"text":"//; s/"$//' | tr -d '\n')
+          echo "delta events: $deltas"
+          echo "reply: ${reply:0:120}"
+          if [ "$code" != "200" ] || [ "$deltas" -lt 1 ]; then
+            echo "::error::Streaming probe failed"
+            head -c 400 /tmp/stream.txt
+            exit 1
+          fi
+          echo "✔ model $MODEL streamed $deltas delta events"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Arena API smoke test"
+            echo ""
+            echo "| check | result |"
+            echo "| --- | --- |"
+            echo "| key present | ${{ job.status }} |"
+            echo "| model | \`${{ github.event.inputs.model || 'claude-sonnet-5-5' }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
