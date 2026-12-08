@@ -19,7 +19,11 @@
   const STORE_KEY = 'arena.gate.session.v1';
   const TTL_MS = 8 * 60 * 60 * 1000; // must match the server's default
 
-  const mode = DEMO_HASH ? 'client' : 'server';
+  // A configured backend always wins: real server-side verification beats a
+  // browser-side check. Only fall back to 'client' when this is the static
+  // build with nobody to verify against.
+  const backendConfigured = () => Boolean(window.ArenaAPI && window.ArenaAPI.isRemote());
+  let mode = backendConfigured() ? 'server' : (DEMO_HASH ? 'client' : 'server');
   let readyCbs = [];
   let resolved = false;
 
@@ -110,6 +114,20 @@
     setTimeout(() => { gate.hidden = true; gate.classList.remove('gate-out'); }, 320);
   }
 
+  function setBackendOpen(open) {
+    const box = $('gateBackend');
+    if (!box) return;
+    box.hidden = !open;
+  }
+
+  function backendMessage(msg, bad) {
+    const el = $('gateBackendMsg');
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || '';
+    el.classList.toggle('bad', Boolean(bad));
+  }
+
   function setError(msg, kind) {
     const box = $('gateError');
     if (!msg) { box.hidden = true; box.textContent = ''; return; }
@@ -149,7 +167,7 @@
 
     try {
       if (mode === 'server') {
-        const res = await fetch('/api/auth/login', {
+        const res = await window.ArenaAPI.request('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ password }),
@@ -157,6 +175,9 @@
         const data = await res.json().catch(() => ({}));
 
         if (res.ok) {
+          // Cross-origin backends can't set cookies we can trust; keep the
+          // signed session token instead and send it as a Bearer header.
+          if (window.ArenaAPI.isRemote() && data.token) window.ArenaAPI.setToken(data.token);
           hideGate();
           resolveReady();
           return;
@@ -215,17 +236,25 @@
 
     /** Returns true when the app may start. */
     async unlock() {
-      // Server mode: ask the server whether a valid cookie already exists.
+      mode = backendConfigured() ? 'server' : (DEMO_HASH ? 'client' : 'server');
+      // Server mode: ask the backend whether a session already exists.
       if (mode === 'server') {
         try {
-          const res = await fetch('/api/auth/status', { headers: { Accept: 'application/json' } });
+          const res = await window.ArenaAPI.request('/api/auth/status');
+          if (res.status === 404 || res.status === 405) {
+            // Backend reachable but not Arena AI (or too old to authenticate).
+            showGate();
+            setError('That backend is not an Arena AI server.', 'danger');
+            return false;
+          }
           const data = await res.json();
           if (!data.required || data.authed) { resolveReady(); return true; }
           showGate();
           return false;
         } catch {
           showGate();
-          setError('Cannot reach the server. Is it running?', 'danger');
+          setError('No backend connected. Add one below, then unlock.', 'danger');
+          setBackendOpen(true);
           return false;
         }
       }
@@ -233,6 +262,9 @@
       // Client mode: check the local session first.
       if (readSession()) { resolveReady(); return true; }
       showGate();
+      // No backend attached to a static build: say so up front rather than
+      // silently serving canned answers.
+      if (DEMO_HASH && !backendConfigured()) setBackendOpen(true);
       return false;
     },
 
@@ -243,8 +275,9 @@
 
     async logout() {
       if (mode === 'server') {
-        try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
+        try { await window.ArenaAPI.request('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
       }
+      if (window.ArenaAPI) window.ArenaAPI.setToken('');
       clearSession();
       resolved = false;
       location.reload();
@@ -281,6 +314,42 @@
     input.addEventListener('input', () => {
       if (!$('gateError').hidden && lockUntil <= Date.now()) setError('');
     });
+
+    /* ---- backend connector ---- */
+    const toggle = $('gateBackendToggle');
+    const panel = $('gateBackend');
+    const urlInput = $('gateBackendUrl');
+
+    if (toggle) {
+      toggle.addEventListener('click', () => {
+        const opening = panel.hidden;
+        setBackendOpen(opening);
+        toggle.textContent = opening ? 'Hide' : 'Add a backend';
+        if (opening) {
+          urlInput.value = window.ArenaAPI?.base || '';
+          urlInput.focus();
+        }
+      });
+    }
+
+    $('gateBackendSave')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const candidate = urlInput.value.trim();
+      btn.disabled = true;
+      backendMessage('Checking…', false);
+      const result = await window.ArenaAPI.probe(candidate);
+      btn.disabled = false;
+      if (!result.ok) {
+        backendMessage(result.error, true);
+        return;
+      }
+      window.ArenaAPI.base = candidate;
+      backendMessage('Connected — reloading…', false);
+      setTimeout(() => location.reload(), 700);
+    });
+
+    // Native-share style entry: /?api=https://… already persists via ArenaAPI.
+    if (window.ArenaAPI?.isRemote() && urlInput) urlInput.value = window.ArenaAPI.base;
 
     input.focus();
   });

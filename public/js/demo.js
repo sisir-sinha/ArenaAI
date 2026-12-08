@@ -665,5 +665,6 @@ console.log(\`\${models.data.length} models available\`);
     setTimeout(() => boot.remove(), 800);
   }
 
-  window.ArenaApp = { init };
+  // Only claim the app slot when there is no real engine to use.
+  window.ArenaDemo = { init };
 })();

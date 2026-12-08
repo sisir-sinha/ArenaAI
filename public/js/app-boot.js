@@ -17,13 +17,23 @@
 
     let started = false;
 
+    // Pick the engine: a configured backend means real streaming; otherwise the
+    // static build falls back to its canned demo.
+    const pickEngine = () => {
+      const remote = window.ArenaAPI && window.ArenaAPI.isRemote();
+      if (remote && window.ArenaRealApp) return window.ArenaRealApp;
+      return window.ArenaDemo || window.ArenaRealApp || null;
+    };
+
     const start = () => {
-      if (started || !window.ArenaApp) return;
+      const engine = pickEngine();
+      if (started || !engine) return;
       started = true;
       window.__arenaStarted = true;
       document.body.classList.remove('locked');
+      window.__arenaEngine = engine === window.ArenaDemo ? 'demo' : 'live';
       try {
-        window.ArenaApp.init();
+        engine.init();
       } catch (err) {
         console.error('App failed to start:', err);
       }

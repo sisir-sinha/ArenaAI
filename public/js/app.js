@@ -565,7 +565,7 @@
     };
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await window.ArenaAPI.request('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({
@@ -846,7 +846,7 @@
 
   async function loadConfig() {
     try {
-      const res = await fetch('/api/config');
+      const res = await window.ArenaAPI.request('/api/config');
       const cfg = await res.json();
       catalog = cfg.models || [];
       serverDefaults = cfg;
@@ -861,10 +861,10 @@
       syncModelButton();
       renderModelList('');
     } catch (err) {
-      $('keyState').textContent = 'Server unreachable';
+      $('keyState').textContent = 'No backend connected';
       $('keyState').style.color = 'var(--danger)';
-      $('modelName').textContent = 'Offline';
-      toast('Could not reach the local server', 'err');
+      $('modelName').textContent = 'No backend';
+      toast('No API backend connected — add one from the lock screen', 'err');
     }
   }
 
@@ -932,7 +932,7 @@
     $('refreshBtn').onclick = async () => {
       $('refreshBtn').classList.add('on');
       try {
-        const res = await fetch('/api/models', { method: 'POST' });
+        const res = await window.ArenaAPI.request('/api/models', { method: 'POST' });
         const data = await res.json();
         if (data.models?.length) {
           catalog = data.models;
@@ -994,5 +994,6 @@
   }
 
   // Started by app-boot.js only after the access gate unlocks.
-  window.ArenaApp = { init };
+  window.ArenaRealApp = { init };
+  window.ArenaApp = window.ArenaRealApp;
 })();

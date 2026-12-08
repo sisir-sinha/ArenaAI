@@ -12,15 +12,17 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFile(path.join(root, p), 'utf8');
 
-const [html, css, marked, purify, hljs, markdown, lock, boot, demo] = await Promise.all([
+const [html, css, marked, purify, hljs, markdown, api, lock, boot, app, demo] = await Promise.all([
   read('public/index.html'),
   read('public/css/styles.css'),
   read('public/vendor/marked.js'),
   read('public/vendor/purify.js'),
   read('public/vendor/highlight.js'),
   read('public/js/markdown.js'),
+  read('public/js/api.js'),
   read('public/js/lock.js'),
   read('public/js/app-boot.js'),
+  read('public/js/app.js'),
   read('public/js/demo.js'),
 ]);
 
@@ -54,15 +56,17 @@ let out = html
     () => `<style>\n${css}\n</style>`,
   )
   .replace(
-    /<script src="\/vendor\/marked\.js"><\/script>\s*<script src="\/vendor\/purify\.js"><\/script>\s*<script src="\/vendor\/highlight\.js"><\/script>\s*<script src="\/js\/markdown\.js"><\/script>\s*<script src="\/js\/lock\.js"><\/script>\s*<script src="\/js\/app\.js"><\/script>\s*<script src="\/js\/app-boot\.js"><\/script>/,
+    /<script src="\/vendor\/marked\.js"><\/script>\s*<script src="\/vendor\/purify\.js"><\/script>\s*<script src="\/vendor\/highlight\.js"><\/script>\s*<script src="\/js\/markdown\.js"><\/script>\s*<script src="\/js\/api\.js"><\/script>\s*<script src="\/js\/lock\.js"><\/script>\s*<script src="\/js\/app\.js"><\/script>\s*<script src="\/js\/app-boot\.js"><\/script>/,
     () => [
       inlineScript(marked),
       inlineScript(purify),
       inlineScript(hljs),
       inlineScript(markdown),
+      inlineScript(api),
       gateConfig,
       inlineScript(lock),
       inlineScript(boot),
+      inlineScript(app),
       inlineScript(demo),
     ].join('\n'),
   )

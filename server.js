@@ -109,11 +109,24 @@ function clientKey(req) {
   return fwd || req.socket.remoteAddress || 'unknown';
 }
 
-/** True when the request carries a valid session cookie. */
+/**
+ * True when the request carries a valid session — either the HttpOnly cookie
+ * (same-origin) or an `Authorization: Bearer <token>` header (cross-origin,
+ * where third-party cookies are unreliable).
+ */
+function sessionFrom(req) {
+  const auth = String(req.headers.authorization || '');
+  if (auth.toLowerCase().startsWith('bearer ')) {
+    const token = auth.slice(7).trim();
+    if (token) return verifySession(token, SESSION_SECRET);
+  }
+  const { arena_sid } = parseCookies(req.headers.cookie || '');
+  return verifySession(arena_sid, SESSION_SECRET);
+}
+
 function isAuthed(req) {
   if (!AUTH_ENABLED) return true;
-  const { arena_sid: token } = parseCookies(req.headers.cookie || '');
-  return verifySession(token, SESSION_SECRET).ok;
+  return sessionFrom(req).ok;
 }
 
 /* ------------------------------------------------------------------ */
@@ -478,21 +491,71 @@ async function streamResponses({ model, messages, system, maxTokens, temperature
 /* Request handling                                                    */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* CORS — only needed when the UI is hosted elsewhere (GitHub Pages)   */
+/* ------------------------------------------------------------------ */
+
+const ALLOWED_ORIGINS = String(
+  process.env.ARENA_ALLOWED_ORIGINS || config.allowedOrigins || 'https://sisir-sinha.github.io',
+)
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+function originAllowed(origin) {
+  if (!origin) return false;
+  try {
+    const o = new URL(origin);
+    return ALLOWED_ORIGINS.some((allowed) => {
+      if (allowed === '*') return true;
+      const a = new URL(allowed);
+      // match scheme + host; a path prefix scopes it to a subdirectory deploy
+      return a.origin === o.origin && (a.pathname === '/' || o.pathname.startsWith(a.pathname));
+    });
+  } catch {
+    return false;
+  }
+}
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  if (!originAllowed(origin)) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept');
+  res.setHeader('Access-Control-Max-Age', '86400');
+  return true;
+}
+
 /** Reject cross-site state-changing requests (defence in depth on top of SameSite). */
 function sameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // same-origin fetches from some clients omit it
   try {
     const host = req.headers.host || '';
-    return new URL(origin).host === host;
+    if (new URL(origin).host === host) return true;
   } catch {
     return false;
   }
+  // Cross-origin UI (e.g. GitHub Pages) talking to this backend.
+  return originAllowed(origin);
 }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname;
+
+  // CORS: echo back only allow-listed origins, and answer preflights early.
+  const corsAllowed = applyCors(req, res);
+  if (req.method === 'OPTIONS') {
+    if (pathname.startsWith('/api/') && req.headers.origin && !corsAllowed) {
+      return json(res, 403, { error: 'Origin not allowed' });
+    }
+    res.writeHead(204).end();
+    return;
+  }
 
   /* ---- API: public config ---- */
   if (pathname === '/api/config' && req.method === 'GET') {
@@ -537,8 +600,7 @@ const server = http.createServer(async (req, res) => {
 
   /* ---- API: auth state ---- */
   if (pathname === '/api/auth/status' && req.method === 'GET') {
-    const { arena_sid: token } = parseCookies(req.headers.cookie || '');
-    const session = verifySession(token, SESSION_SECRET);
+    const session = sessionFrom(req);
     return json(res, 200, {
       required: AUTH_ENABLED,
       authed: !AUTH_ENABLED || session.ok,
@@ -592,8 +654,11 @@ const server = http.createServer(async (req, res) => {
     throttle.succeed(key);
     const session = issueSession(SESSION_SECRET, SESSION_TTL_MS);
     res.setHeader('Set-Cookie', sessionCookie(session, { secure: COOKIE_SECURE }));
+    // The token is only useful to a client that already proved it knows the
+    // password (or is same-origin); the cookie path is preferred otherwise.
     return json(res, 200, {
       ok: true,
+      token: session.token,
       expiresAt: session.expiresAt,
       ttlMs: session.ttlMs,
     });
@@ -717,6 +782,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  ▸ API key   ${keyConfigured ? 'loaded ✓' : 'MISSING ✗ (add it in config.json)'}`);
   console.log(`  ▸ Access    ${AUTH_ENABLED ? 'password required ✓' : 'OPEN — set ARENA_ACCESS_HASH'}${AUTH_PLAIN_FALLBACK ? ' (plaintext fallback)' : ''}`);
   console.log(`  ▸ Model     ${DEFAULT_MODEL}`);
+  console.log(`  ▸ CORS      ${ALLOWED_ORIGINS.join(', ')}`);
   console.log('');
 });
 

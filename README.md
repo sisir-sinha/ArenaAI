@@ -29,6 +29,48 @@ speaks both Arena endpoint dialects (`/v1/messages` for Claude / Gemini / Qwen,
   locally, so it works offline and behind a strict CSP
 - Responsive down to small phones, `prefers-reduced-motion` and print styles
 
+## How the static site gets real answers
+
+Arena's API sends **no CORS headers**, so a browser page cannot call it — not
+with the key in JS, not with it in a GitHub secret. A secret is only usable by a
+**backend**. The Pages build therefore talks to a backend that holds the key:
+
+```
+GitHub Pages (static UI)  ──HTTPS/CORS──►  your backend  ──►  api.arena.ai
+       password gate                        key stays here
+```
+
+Point the UI at any backend with one URL:
+
+```
+https://sisir-sinha.github.io/ArenaAI/?api=https://your-backend.example.com
+```
+
+The URL is remembered in `localStorage`, and can also be set from the
+**Add a backend** panel on the lock screen (it probes `/api/health` first).
+Backends that answer look like `GET /api/health`, `POST /api/auth/login`,
+`GET /api/config`, `POST /api/chat` (SSE) — exactly what `server.js` exposes.
+
+**Fastest free backend — Cloudflare Workers** (one file, no card):
+
+1. `worker/arena-worker.js` → Workers & Pages → Create Worker → paste → Deploy
+2. Settings → Variables and Secrets:
+   `ARENA_API_KEY`, `ARENA_ACCESS_PASSWORD` (or `ARENA_ACCESS_HASH`),
+   `ARENA_SESSION_SECRET`, `ALLOWED_ORIGIN=https://sisir-sinha.github.io`
+3. Open `…/ArenaAI/?api=https://<worker>.workers.dev` and unlock with the password
+
+**Node backend:** `npm start`, then expose it (`cloudflared tunnel --url
+http://localhost:8000`, ngrok, Render, Fly…) and allow the Pages origin:
+
+```bash
+ARENA_ALLOWED_ORIGINS="https://sisir-sinha.github.io" npm start
+```
+
+Cross-origin sessions use a signed `Authorization: Bearer` token (returned by
+`/api/auth/login`) because third-party cookies are unreliable; same-origin keeps
+using the `HttpOnly` cookie. Without a backend the page is an honest demo —
+badged **Demo · canned data** so it can't be mistaken for live output.
+
 ## Access control
 
 The chatbot is locked behind a password. There are two modes, and they are not
