@@ -665,5 +665,5 @@ console.log(\`\${models.data.length} models available\`);
     setTimeout(() => boot.remove(), 800);
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  window.ArenaApp = { init };
 })();

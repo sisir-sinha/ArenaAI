@@ -1,5 +1,6 @@
 node_modules/
 config.json
+access-hash.txt
 .DS_Store
 *.log
 .git-auto-commit/

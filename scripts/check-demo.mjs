@@ -56,6 +56,25 @@ if (html) {
 
   /* ---- 5. demo must announce itself ---- */
   if (!/canned data/i.test(html)) fail('demo banner text missing — users could mistake it for live output');
+
+  /* ---- 6. access gate must be present and armed ---- */
+  if (!/id="gate"/.test(html)) fail('access gate markup missing');
+  if (!/__ARENA_ACCESS_HASH__/.test(html)) fail('gate config placeholder missing');
+  const armed = /window\.__ARENA_ACCESS_HASH__\s*=\s*"pbkdf2\$/.test(html);
+  if (!armed) fail('gate is NOT armed — build with ARENA_ACCESS_HASH (or access-hash.txt) set');
+  else notes.push('access gate armed with a PBKDF2 hash');
+
+  /* ---- 7. the plaintext password must never appear in the build ---- */
+  const plain = process.env.ARENA_ACCESS_PASSWORD;
+  if (plain && html.includes(plain)) fail('plaintext access password leaked into the build');
+
+  /* ---- 8. no server secrets in a static bundle ---- */
+  for (const [label, re] of [
+    ['Arena API key', /sk-arena-[0-9a-f]{16,}/i],
+    ['session secret', /ARENA_SESSION_SECRET\s*[:=]\s*["'][^"']{8,}/],
+  ]) {
+    if (re.test(html)) fail(`${label} found in the static build`);
+  }
 }
 
 const kb = (Buffer.byteLength(html) / 1024).toFixed(0);

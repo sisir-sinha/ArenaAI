@@ -29,10 +29,19 @@ jobs:
         with:
           node-version: 20
 
-      - name: Build single-file demo
-        run: node scripts/build-demo.mjs
+      - name: Build single-file demo (with access gate)
+        env:
+          ARENA_ACCESS_HASH: ${{ secrets.ARENA_ACCESS_HASH }}
+        run: |
+          if [ -z "$ARENA_ACCESS_HASH" ]; then
+            echo "::error::ARENA_ACCESS_HASH secret is missing — refusing to publish an unprotected demo."
+            exit 1
+          fi
+          node scripts/build-demo.mjs
 
       - name: Smoke-check the build
+        env:
+          ARENA_ACCESS_PASSWORD: ${{ secrets.ARENA_ACCESS_PASSWORD }}
         run: node scripts/check-demo.mjs
 
       - name: Assemble site

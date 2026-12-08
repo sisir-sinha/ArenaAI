@@ -14,7 +14,8 @@
     "dev": "node --watch server.js",
     "build:highlight": "esbuild hl-entry.js --bundle --minify --outfile=public/vendor/highlight.js --format=iife",
     "build:demo": "node scripts/build-demo.mjs",
-    "check:demo": "node scripts/check-demo.mjs"
+    "check:demo": "node scripts/check-demo.mjs",
+    "hash:password": "node scripts/hash-password.mjs"
   },
   "keywords": [
     "arena",

@@ -14,7 +14,19 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import {
+  verifyPassword,
+  isSupportedHash,
+  makeSessionSecret,
+  issueSession,
+  verifySession,
+  parseCookies,
+  sessionCookie,
+  clearedCookie,
+  Throttle,
+} from './lib/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -49,6 +61,60 @@ const DEFAULT_SYSTEM = (
 ).trim();
 
 const keyConfigured = Boolean(API_KEY) && !API_KEY.includes('YOUR_');
+
+/* ------------------------------------------------------------------ */
+/* Access control                                                      */
+/* ------------------------------------------------------------------ */
+
+// Password hash (never the password itself). Accepts a PBKDF2 hash minted by
+// scripts/hash-password.mjs, a scrypt hash, or — for local convenience only —
+// a plain value in ARENA_ACCESS_PASSWORD.
+const ACCESS_HASH = (process.env.ARENA_ACCESS_HASH || config.accessHash || '').trim();
+const ACCESS_PLAIN = (process.env.ARENA_ACCESS_PASSWORD || config.accessPassword || '').trim();
+const AUTH_ENABLED = Boolean(ACCESS_HASH || ACCESS_PLAIN);
+const AUTH_PLAIN_FALLBACK = !isSupportedHash(ACCESS_HASH) && Boolean(ACCESS_PLAIN);
+
+if (AUTH_ENABLED && AUTH_PLAIN_FALLBACK) {
+  console.warn('⚠  Access password is stored in plaintext. Run `npm run hash:password` and use the hash instead.');
+}
+
+// Session signing secret: keep it stable across restarts when possible.
+const SESSION_SECRET = process.env.ARENA_SESSION_SECRET || config.sessionSecret || makeSessionSecret();
+if (!process.env.ARENA_SESSION_SECRET && !config.sessionSecret) {
+  console.warn('⚠  Ephemeral session secret — sessions end on restart. Set ARENA_SESSION_SECRET to persist.');
+}
+
+const SESSION_TTL_MS = Number(process.env.ARENA_SESSION_TTL_MS || config.sessionTtlMs || 8 * 60 * 60 * 1000);
+const COOKIE_SECURE =
+  process.env.ARENA_COOKIE_SECURE === 'true' ||
+  config.cookieSecure === true ||
+  (process.env.ARENA_COOKIE_SECURE !== 'false' && Boolean(process.env.HTTPS || process.env.NODE_ENV === 'production'));
+
+const throttle = new Throttle({ free: 4, base: 30_000, max: 15 * 60_000 });
+setInterval(() => throttle.sweep(), 10 * 60_000).unref?.();
+
+/** Verify a submitted password against the configured secret. */
+function checkPassword(candidate) {
+  if (!AUTH_ENABLED) return true;
+  if (AUTH_PLAIN_FALLBACK) {
+    const a = Buffer.from(String(candidate ?? ''));
+    const b = Buffer.from(ACCESS_PLAIN);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  return verifyPassword(candidate, ACCESS_HASH);
+}
+
+function clientKey(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket.remoteAddress || 'unknown';
+}
+
+/** True when the request carries a valid session cookie. */
+function isAuthed(req) {
+  if (!AUTH_ENABLED) return true;
+  const { arena_sid: token } = parseCookies(req.headers.cookie || '');
+  return verifySession(token, SESSION_SECRET).ok;
+}
 
 /* ------------------------------------------------------------------ */
 /* Model catalogue                                                     */
@@ -412,12 +478,34 @@ async function streamResponses({ model, messages, system, maxTokens, temperature
 /* Request handling                                                    */
 /* ------------------------------------------------------------------ */
 
+/** Reject cross-site state-changing requests (defence in depth on top of SameSite). */
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true; // same-origin fetches from some clients omit it
+  try {
+    const host = req.headers.host || '';
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname;
 
   /* ---- API: public config ---- */
   if (pathname === '/api/config' && req.method === 'GET') {
+    // Pre-login callers get only what the login screen needs.
+    if (!isAuthed(req)) {
+      return json(res, 200, {
+        authRequired: AUTH_ENABLED,
+        authed: false,
+        models: [],
+        keyConfigured: false,
+        streaming: true,
+      });
+    }
     const models = await getModels();
     const known = models.some((m) => m.id === DEFAULT_MODEL);
     return json(res, 200, {
@@ -447,8 +535,88 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { models: await getModels(true) });
   }
 
+  /* ---- API: auth state ---- */
+  if (pathname === '/api/auth/status' && req.method === 'GET') {
+    const { arena_sid: token } = parseCookies(req.headers.cookie || '');
+    const session = verifySession(token, SESSION_SECRET);
+    return json(res, 200, {
+      required: AUTH_ENABLED,
+      authed: !AUTH_ENABLED || session.ok,
+      expiresAt: session.ok ? session.exp : null,
+    });
+  }
+
+  /* ---- API: login ---- */
+  if (pathname === '/api/auth/login' && req.method === 'POST') {
+    if (!sameOrigin(req)) return json(res, 403, { error: 'Cross-origin request rejected' });
+
+    const key = clientKey(req);
+    const state = throttle.check(key);
+    if (state.locked) {
+      const secs = Math.ceil(state.retryAfterMs / 1000);
+      res.setHeader('Retry-After', String(secs));
+      return json(res, 429, {
+        error: `Too many attempts. Try again in ${secs}s.`,
+        retryAfterMs: state.retryAfterMs,
+      });
+    }
+
+    if (!AUTH_ENABLED) {
+      return json(res, 200, { ok: true, authDisabled: true });
+    }
+
+    let body;
+    try {
+      body = JSON.parse(await readBody(req, 8_000));
+    } catch {
+      return json(res, 400, { error: 'Invalid request body' });
+    }
+
+    const password = typeof body?.password === 'string' ? body.password : '';
+    // Constant-ish work regardless of outcome to blunt timing probes.
+    const ok = checkPassword(password);
+
+    if (!ok) {
+      const after = throttle.fail(key);
+      const left = after.locked ? 0 : after.remaining;
+      console.warn(`Failed login from ${key} (${left} attempts left before lockout)`);
+      return json(res, 401, {
+        error: after.locked
+          ? `Too many attempts. Locked for ${Math.ceil(after.retryAfterMs / 1000)}s.`
+          : 'Incorrect password.',
+        attemptsRemaining: left,
+        retryAfterMs: after.retryAfterMs || 0,
+      });
+    }
+
+    throttle.succeed(key);
+    const session = issueSession(SESSION_SECRET, SESSION_TTL_MS);
+    res.setHeader('Set-Cookie', sessionCookie(session, { secure: COOKIE_SECURE }));
+    return json(res, 200, {
+      ok: true,
+      expiresAt: session.expiresAt,
+      ttlMs: session.ttlMs,
+    });
+  }
+
+  /* ---- API: logout ---- */
+  if (pathname === '/api/auth/logout' && req.method === 'POST') {
+    res.setHeader('Set-Cookie', clearedCookie(COOKIE_SECURE));
+    return json(res, 200, { ok: true });
+  }
+
+  /* ---- API routes require a session; static assets must stay public ---- */
+  // The login screen lives in index.html, so the shell and its assets have to
+  // be fetchable by an unauthenticated visitor. Only data routes are gated.
+  const PUBLIC_API = new Set(['/api/health', '/api/config', '/api/auth/status', '/api/auth/login', '/api/auth/logout']);
+  if (pathname.startsWith('/api/') && !PUBLIC_API.has(pathname) && !isAuthed(req)) {
+    res.setHeader('Cache-Control', 'no-store');
+    return json(res, 401, { error: 'Authentication required', login: '/api/auth/login' });
+  }
+
   /* ---- API: chat (SSE) ---- */
   if (pathname === '/api/chat' && req.method === 'POST') {
+    if (!sameOrigin(req)) return json(res, 403, { error: 'Cross-origin request rejected' });
     if (!keyConfigured) {
       return json(res, 400, {
         error: 'No Arena API key configured. Add it to config.json (or ARENA_API_KEY) and restart.',
@@ -547,6 +715,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  ▸ UI        http://localhost:${PORT}`);
   console.log(`  ▸ Upstream  ${API_BASE}`);
   console.log(`  ▸ API key   ${keyConfigured ? 'loaded ✓' : 'MISSING ✗ (add it in config.json)'}`);
+  console.log(`  ▸ Access    ${AUTH_ENABLED ? 'password required ✓' : 'OPEN — set ARENA_ACCESS_HASH'}${AUTH_PLAIN_FALLBACK ? ' (plaintext fallback)' : ''}`);
   console.log(`  ▸ Model     ${DEFAULT_MODEL}`);
   console.log('');
 });

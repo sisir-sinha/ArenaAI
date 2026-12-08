@@ -993,5 +993,6 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  // Started by app-boot.js only after the access gate unlocks.
+  window.ArenaApp = { init };
 })();

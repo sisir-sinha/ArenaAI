@@ -42,12 +42,60 @@
     <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 4h4v4"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0115 0"/></symbol>
     <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 4c-8 0-14 5-14 12a4 4 0 008 0c0-4 2-7 6-8z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.6"/><path d="M8 10.5V7.6A4 4 0 0112 3.6a4 4 0 014 4v2.9"/><path d="M12 15v2.2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 2.7v5.6c0 4.4-2.9 8-7 9.7-4.1-1.7-7-5.3-7-9.7V5.7z"/><path d="M9.2 12.2l2 2 3.6-3.9"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
   </defs>
 </svg>
 
 <div class="boot" id="boot">
   <div class="boot-mark"><svg class="icon lg"><use href="#i-spark"/></svg></div>
+</div>
+
+
+<!-- ============ ACCESS GATE ============ -->
+<div class="gate" id="gate" hidden>
+  <div class="gate-bg" aria-hidden="true"></div>
+  <div class="gate-card" id="gateCard" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <div class="gate-mark"><svg class="icon lg"><use href="#i-lock"/></svg></div>
+    <h1 class="gate-title" id="gateTitle">Arena AI is locked</h1>
+    <p class="gate-sub">Enter the access password to open the assistant.</p>
+
+    <form id="gateForm" autocomplete="off" novalidate>
+      <div class="gate-field">
+        <svg class="icon sm gate-field-ico"><use href="#i-shield"/></svg>
+        <input
+          id="gateInput"
+          type="password"
+          name="password"
+          placeholder="Access password"
+          autocomplete="current-password"
+          spellcheck="false"
+          autocapitalize="off"
+          autocorrect="off"
+          required
+          aria-label="Access password"
+        />
+        <button type="button" class="gate-reveal" id="gateReveal" aria-label="Show password">
+          <svg class="icon sm"><use href="#i-eye"/></svg>
+        </button>
+      </div>
+
+      <div class="gate-error" id="gateError" role="alert" hidden></div>
+
+      <button type="submit" class="gate-btn" id="gateBtn">
+        <span>Unlock</span>
+        <svg class="icon sm"><use href="#i-spark"/></svg>
+      </button>
+    </form>
+
+    <p class="gate-foot">
+      <svg class="icon sm"><use href="#i-lock"/></svg>
+      Sessions stay unlocked for 8 hours · attempts are rate-limited
+      <span id="gateMode"></span>
+    </p>
+  </div>
 </div>
 
 <div class="app" id="app">
@@ -90,6 +138,9 @@
       </button>
       <button class="side-btn" id="exportChat">
         <svg class="icon"><use href="#i-download"/></svg> Export chat
+      </button>
+      <button class="side-btn" id="lockNow">
+        <svg class="icon"><use href="#i-lock"/></svg> Lock now
       </button>
       <div class="user-chip">
         <div class="avatar">AI</div>
@@ -257,6 +308,8 @@
 <script src="/vendor/purify.js"></script>
 <script src="/vendor/highlight.js"></script>
 <script src="/js/markdown.js"></script>
+<script src="/js/lock.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/app-boot.js"></script>
 </body>
 </html>

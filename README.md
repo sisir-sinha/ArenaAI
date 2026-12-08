@@ -29,6 +29,44 @@ speaks both Arena endpoint dialects (`/v1/messages` for Claude / Gemini / Qwen,
   locally, so it works offline and behind a strict CSP
 - Responsive down to small phones, `prefers-reduced-motion` and print styles
 
+## Access control
+
+The chatbot is locked behind a password. There are two modes, and they are not
+equally strong — pick deliberately:
+
+| mode | where | how it verifies | strength |
+| --- | --- | --- | --- |
+| **server** | `npm start` | `POST /api/auth/login` → scrypt/PBKDF2 check server-side, signed HttpOnly session cookie | strong: the password never reaches the client and the API cannot be called without a session |
+| **static** | GitHub Pages (`demo.html`) | PBKDF2 in the browser against a hash embedded at build time | deterrence only — the page is static, so a determined visitor can bypass the UI |
+
+**What the server mode enforces**
+
+- Password stored as a **hash**, never plaintext (`npm run hash:password '@Sisir_Sinha'`)
+- **Constant-time** comparison, malformed input rejected without throwing
+- Session tokens are **HMAC-SHA256 signed** with an expiry (8 h default); tampered, expired or forged tokens are rejected
+- `HttpOnly` + `SameSite=Strict` (+ `Secure` in production) — unreadable from JS, not sent cross-site
+- **Cross-origin** login attempts rejected via an `Origin` check, in addition to `SameSite`
+- **Brute force throttling**: 4 free attempts per IP, then 30 s → 60 s → … capped at 15 min; a correct password is still refused while locked out
+- Every data route (`/api/chat`, `/api/models`, `/api/config`) returns `401` without a session, and `/api/config` reveals no model list or key status pre-login
+- The static shell stays public so the login screen can load — that is by design, not a leak
+
+**Configuration**
+
+```bash
+npm run hash:password '@your-password'   # → pbkdf2$sha256$…  (paste into ARENA_ACCESS_HASH)
+```
+
+| variable | meaning |
+| --- | --- |
+| `ARENA_ACCESS_HASH` | password hash (preferred). CI reads it from repo secrets. |
+| `ARENA_SESSION_SECRET` | signing key for session cookies; set it so sessions survive restarts |
+| `ARENA_SESSION_TTL_MS` | session lifetime, default `28800000` (8 h) |
+| `ARENA_COOKIE_SECURE` | force the `Secure` cookie flag (auto in production) |
+| `ARENA_ACCESS_PASSWORD` | plaintext fallback for local experiments — logs a warning, avoid |
+
+`config.json` accepts the same keys (`accessHash`, `sessionSecret`, `sessionTtlMs`,
+`cookieSecure`) for local runs.
+
 ## Two ways to run it
 
 | | how | what you get |
@@ -109,7 +147,10 @@ DOM hooks present, inline scripts parse) and runs in CI before every deploy.
 | `GET /api/config` | model list, defaults, key status |
 | `GET /api/health` | uptime and catalogue size |
 | `POST /api/models` | force-refresh the catalogue |
-| `POST /api/chat` | `{ model, messages, system, temperature, maxTokens }` → SSE stream |
+| `POST /api/chat` | `{ model, messages, system, temperature, maxTokens }` → SSE stream (auth required) |
+| `GET /api/auth/status` | `{ required, authed, expiresAt }` |
+| `POST /api/auth/login` | `{ password }` → sets the session cookie; `401`/`429` on failure |
+| `POST /api/auth/logout` | clears the session cookie |
 
 SSE events: `start`, `delta` (`{ text }`), `done` (`{ usage, elapsedMs }`),
 `aborted`, `error` (`{ message, status }`).
