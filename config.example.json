@@ -1,0 +1,7 @@
+{
+  "apiKey": "YOUR_ARENA_API_KEY",
+  "baseUrl": "https://api.arena.ai",
+  "model": "claude-sonnet-5-5",
+  "port": 8000,
+  "systemPrompt": ""
+}

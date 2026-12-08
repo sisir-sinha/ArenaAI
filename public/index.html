@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark light" />
+<meta name="description" content="Arena AI — a fast, private, streaming chat interface for Claude and more." />
+<title>Arena AI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M16 7l2.2 5.1L23.5 14l-5.3 1.9L16 21l-2.2-5.1L8.5 14l5.3-1.9z' fill='%23fff'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18.5 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0012.5 3H5.5A2.5 2.5 0 003 5.5v7A2.5 2.5 0 005.5 15"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.6 5.9"/><path d="M20 5.5V11h-5.5"/></symbol>
+    <symbol id="i-thumbup" viewBox="0 0 24 24"><path d="M7 21V10l4.2-6a2 2 0 013.4 1.5V10h4.1a2 2 0 011.9 2.6l-2.1 7A2 2 0 0116.6 21z"/><path d="M3 21h4V10H3z"/></symbol>
+    <symbol id="i-thumbdown" viewBox="0 0 24 24"><path d="M17 3v11l-4.2 6a2 2 0 01-3.4-1.5V14H5.3a2 2 0 01-1.9-2.6l2.1-7A2 2 0 017.4 3z"/><path d="M21 3h-4v11h4z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6 7l1 13a1 1 0 001 1h8a1 1 0 001-1l1-13"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13.4A8.6 8.6 0 1110.6 3a6.8 6.8 0 1010.4 10.4z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.2v.1"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M9 18l-5-6 5-6M15 6l5 6-5 6"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.8 2.8 0 10-4-4L4 16z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.5.4.8 1 .8 1.6V18h5.4v-2.5c0-.6.3-1.2.8-1.6A6 6 0 0012 3z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 4h4v4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0115 0"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 4c-8 0-14 5-14 12a4 4 0 008 0c0-4 2-7 6-8z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  </defs>
+</svg>
+
+<div class="boot" id="boot">
+  <div class="boot-mark"><svg class="icon lg"><use href="#i-spark"/></svg></div>
+</div>
+
+<div class="app" id="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar" aria-label="Conversations">
+    <div class="brand">
+      <div class="brand-mark"><svg class="icon"><use href="#i-spark"/></svg></div>
+      <div class="brand-text">
+        <div class="brand-name">Arena AI <span class="pro-pill">pro</span></div>
+        <div class="brand-sub" id="brandSub">Streaming · Claude &amp; friends</div>
+      </div>
+      <button class="icon-btn only-mobile" id="sideClose" aria-label="Close menu" style="margin-left:auto">
+        <svg class="icon"><use href="#i-x"/></svg>
+      </button>
+    </div>
+
+    <div class="side-pad">
+      <button class="btn-new" id="newChat">
+        <svg class="icon sm"><use href="#i-plus"/></svg> New chat
+      </button>
+      <div class="side-search">
+        <svg class="icon sm"><use href="#i-search"/></svg>
+        <input id="convSearch" type="search" placeholder="Search chats" autocomplete="off" aria-label="Search chats" />
+      </div>
+    </div>
+
+    <div class="conv-scroll" id="convScroll"></div>
+
+    <div class="side-foot">
+      <div class="meter" title="Letters sent in this session">
+        <div class="meter-top">
+          <span class="meter-label">Session</span>
+          <span class="meter-val" id="meterVal">0 · 0 msg</span>
+        </div>
+        <div class="meter-bar"><div class="meter-fill" id="meterFill"></div></div>
+      </div>
+      <button class="side-btn" id="openSettings">
+        <svg class="icon"><use href="#i-sliders"/></svg> Model settings
+      </button>
+      <button class="side-btn" id="exportChat">
+        <svg class="icon"><use href="#i-download"/></svg> Export chat
+      </button>
+      <div class="user-chip">
+        <div class="avatar">AI</div>
+        <div class="user-meta">
+          <div class="user-name">Local session</div>
+          <div class="user-plan" id="keyState">Checking key…</div>
+        </div>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" style="margin-left:auto">
+          <svg class="icon sm" id="themeIcon"><use href="#i-moon"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="scrim" id="scrim" hidden></div>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="sideOpen" aria-label="Open menu">
+        <svg class="icon"><use href="#i-menu"/></svg>
+      </button>
+
+      <div class="model-picker">
+        <button class="model-btn" id="modelBtn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="model-dot" id="modelDot"></span>
+          <span class="model-name" id="modelName">Loading…</span>
+          <span class="model-provider" id="modelProvider"></span>
+          <svg class="icon sm chev"><use href="#i-chevron"/></svg>
+        </button>
+        <div class="popover" id="modelPop" hidden>
+          <div class="pop-search">
+            <svg class="icon sm"><use href="#i-search"/></svg>
+            <input id="modelSearch" placeholder="Search models…" autocomplete="off" aria-label="Search models" />
+          </div>
+          <div class="pop-list" id="modelList" role="listbox"></div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="badge stream-badge" id="streamBadge"><span class="dot"></span> <span id="streamLabel">Ready</span></span>
+        <button class="icon-btn" id="refreshBtn" title="Refresh models" aria-label="Refresh models">
+          <svg class="icon sm"><use href="#i-refresh"/></svg>
+        </button>
+        <button class="icon-btn" id="newChatTop" title="New chat" aria-label="New chat">
+          <svg class="icon sm"><use href="#i-plus"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- THREAD -->
+    <div class="chat-scroll" id="chatScroll">
+      <div class="chat-inner">
+        <!-- WELCOME -->
+        <section class="welcome" id="welcome">
+          <div class="hero-mark"><svg class="icon"><use href="#i-spark"/></svg></div>
+          <h1 class="hero-title">Where should we <span class="grad">begin?</span></h1>
+          <p class="hero-sub">Ask anything — code, analysis, writing, or a quick idea. Answers stream in live, with full Markdown and syntax-highlighted code.</p>
+          <div class="suggest-grid" id="suggestGrid"></div>
+        </section>
+
+        <div class="thread" id="thread" aria-live="polite" aria-relevant="additions text"></div>
+      </div>
+      <button class="scroll-down" id="scrollDown" aria-label="Scroll to latest">
+        <svg class="icon sm"><use href="#i-down"/></svg>
+      </button>
+    </div>
+
+    <!-- COMPOSER -->
+    <div class="composer-wrap">
+      <div class="composer-inner">
+        <form class="composer" id="form">
+          <textarea id="prompt" rows="1" placeholder="Message Arena AI…" aria-label="Message" autocomplete="off"></textarea>
+          <div class="composer-bar">
+            <button type="button" class="chip" id="sysChip" title="Custom instructions">
+              <svg class="icon"><use href="#i-pen"/></svg> <span>System</span>
+            </button>
+            <button type="button" class="chip ghost" id="tempChip" title="Temperature">
+              <svg class="icon"><use href="#i-bulb"/></svg> <span id="tempChipVal">0.7</span>
+            </button>
+            <div class="bar-right">
+              <span class="counter" id="counter">0</span>
+              <button type="submit" class="send-btn" id="sendBtn" disabled aria-label="Send message">
+                <svg class="icon"><use href="#i-send"/></svg>
+              </button>
+              <button type="button" class="stop-btn" id="stopBtn" hidden>
+                <svg class="icon sm"><use href="#i-stop"/></svg> Stop
+              </button>
+            </div>
+          </div>
+        </form>
+        <div class="composer-hint">
+          <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> for newline
+          <span class="hint-note" style="opacity:.55">· Arena AI can make mistakes — verify important info.</span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ SETTINGS SHEET ============ -->
+<dialog class="sheet" id="settingsSheet">
+  <div class="sheet-head">
+    <svg class="icon"><use href="#i-sliders"/></svg>
+    <div class="sheet-title">Model settings</div>
+    <button class="icon-btn" id="settingsClose" aria-label="Close">
+      <svg class="icon sm"><use href="#i-x"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <div class="field-row">
+        <label for="setSystem">System instructions</label>
+        <span class="hint">Applied to every reply</span>
+      </div>
+      <textarea id="setSystem" placeholder="You are a helpful assistant…"></textarea>
+      <div class="hint">Leave the default to keep responses accurate and well-formatted.</div>
+    </div>
+
+    <div class="field">
+      <div class="field-row">
+        <label for="setTemp">Temperature</label>
+        <span class="field-val" id="setTempVal">0.70</span>
+      </div>
+      <input type="range" id="setTemp" min="0" max="1" step="0.05" value="0.7" />
+      <div class="hint" id="tempHint">Balanced — lower is precise, higher is creative.</div>
+    </div>
+
+    <div class="field">
+      <div class="field-row">
+        <label for="setMax">Max response length</label>
+        <span class="field-val" id="setMaxVal">4096 tokens</span>
+      </div>
+      <input type="range" id="setMax" min="256" max="8192" step="256" value="4096" />
+    </div>
+
+    <div class="switch-row">
+      <svg class="icon" style="color:var(--muted)"><use href="#i-leaf"/></svg>
+      <div class="switch-meta">
+        <b>Auto-scroll while streaming</b>
+        <span>Follow new tokens unless you scroll up</span>
+      </div>
+      <button class="switch" id="setAutoScroll" role="switch" aria-checked="true" aria-label="Auto-scroll"></button>
+    </div>
+
+    <div class="switch-row">
+      <svg class="icon" style="color:var(--muted)"><use href="#i-code"/></svg>
+      <div class="switch-meta">
+        <b>Syntax highlighting</b>
+        <span>Color code blocks by language</span>
+      </div>
+      <button class="switch" id="setHighlight" role="switch" aria-checked="true" aria-label="Syntax highlighting"></button>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn danger" id="settingsReset">Reset to defaults</button>
+    <button class="btn primary" id="settingsSave">Save</button>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="/vendor/marked.js"></script>
+<script src="/vendor/purify.js"></script>
+<script src="/vendor/highlight.js"></script>
+<script src="/js/markdown.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

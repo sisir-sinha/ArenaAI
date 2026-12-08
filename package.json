@@ -1,17 +1,34 @@
 {
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.18.0"
+    "@anthropic-ai/sdk": "^1.18.0",
+    "dompurify": "^3.2.7",
+    "highlight.js": "^11.12.0",
+    "marked": "^18.4.1"
   },
-  "name": "arenaai",
-  "version": "1.0.0",
-  "description": "Requires Node.js 20+ and internet access for Arena and the Tailwind / Font Awesome CDNs. No npm install needed. 1. Extract ZIP. Edit config.json and replace YOUR_ARENA_API_KEY. 2. For Claude-only access, replace coding-router-preview with the exact Claude model ID available to your Arena account. The default router does not guarantee Claude. 3. Run `node server.js` in this folder. 4. Open http://localhost:8000. To list models in Git Bash: `curl https://api.arena.ai/v1/models -H \"Authorization: Bearer YOUR_API_KEY\"` The local server keeps the key out of browser JavaScript and only listens on loopback. Do not share config.json with a real key. Public deployment requires authentication, rate limits and production asset builds. Chat history is in memory and resets on refresh. Stop cancels browser waiting, not necessarily upstream processing. API access and model availability depend on your Arena account.",
-  "main": "app.js",
+  "name": "arena-ai-chat",
+  "version": "2.0.0",
+  "description": "Arena AI \u2014 a premium streaming chat UI for the Arena API (Claude, GPT, Gemini and more).",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "build:highlight": "esbuild hl-entry.js --bundle --minify --outfile=public/vendor/highlight.js --format=iife"
   },
-  "keywords": [],
+  "keywords": [
+    "arena",
+    "claude",
+    "chat",
+    "sse",
+    "streaming",
+    "ui"
+  ],
   "author": "",
-  "license": "ISC",
-  "type": "module"
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }
